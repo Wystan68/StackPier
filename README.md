@@ -2,12 +2,12 @@
 
 栈桥-StackPier（原 Portlight）是支持中英文界面的 SSH 桌面客户端。Rust 实现 SSH、SFTP、FTP、监控、配置管理和运维助手。界面由 macOS WebKit 或 Windows WebView2 加载本地资源。日常使用无需安装 Rust、Node.js 或启动网页服务。
 
-[下载 macOS 和 Windows 版本](https://github.com/Wystan68/StackPier/releases)
+**下载 v0.6.0**　[macOS · Apple Silicon](https://github.com/Wystan68/StackPier/raw/refs/heads/downloads/v0.6.0/StackPier-macOS-arm64.zip)　|　[Windows · x64](https://github.com/Wystan68/StackPier/raw/refs/heads/downloads/v0.6.0/StackPier-Windows-x64.zip)　|　[SHA-256 校验值](https://github.com/Wystan68/StackPier/blob/downloads/v0.6.0/SHA256SUMS.txt)
 
 ## 开始使用
 
-- **macOS · Apple Silicon**　双击 `dist/栈桥-StackPier.app`，或运行 `open dist/栈桥-StackPier.app`。应用采用本地临时签名，未经 Apple 公证。为兼容 Portlight，应用继续使用原有的本机配置目录、应用标识和钥匙串服务名。
-- **Windows 10/11 · x64**　完整解压 `dist/栈桥-StackPier-Windows-x64.zip`，保持 `WebView2Loader.dll` 与 `栈桥-StackPier.exe` 在同一目录，双击 EXE。此便携版未签名。若缺少运行时，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。应用设置、连接和对话文件保存在 `%APPDATA%\StackPier`，WebView2 本地数据位于 `%LOCALAPPDATA%\StackPier\WebView2`。两平台的数据独立，不自动同步。
+- **macOS · Apple Silicon**　解压后双击 `栈桥-StackPier.app`。本地构建后也可运行 `open dist/栈桥-StackPier.app`。应用采用本地临时签名，未经 Apple 公证。为兼容 Portlight，应用继续使用原有的本机配置目录、应用标识和钥匙串服务名。
+- **Windows 10/11 · x64**　完整解压 `StackPier-Windows-x64.zip`，保持 `WebView2Loader.dll` 与 `栈桥-StackPier.exe` 在同一目录，双击 EXE。此便携版未签名。若缺少运行时，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。应用设置、连接和对话文件保存在 `%APPDATA%\StackPier`，WebView2 本地数据位于 `%LOCALAPPDATA%\StackPier\WebView2`。两平台的数据独立，不自动同步。
 
 1. 选择 SSH，填写主机、端口（默认 22）和用户名，输入密码，或点「使用私钥」选择 OpenSSH 私钥并填写所需口令。
 2. 首次连接前，请通过可信渠道向服务器管理员核对 SHA-256 主机指纹。后续指纹变化会阻止连接。
