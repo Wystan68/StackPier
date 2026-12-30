@@ -1,0 +1,2 @@
+237718a0260950158faf3b962b2ebca655bc249a8a4750de6ebcea357209cdf8  StackPier-macOS-arm64.zip
+fbfb7a3ad839663724174522b82301e9beae21d9606662dfe655444a84aa1fe0  StackPier-Windows-x64.zip
