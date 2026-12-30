@@ -662,6 +662,9 @@ fn main() -> Result<()> {
     let result = run();
     #[cfg(windows)]
     if let Err(error) = &result {
+        if check_ui() {
+            return result;
+        }
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
         let msg: Vec<_> =
             format!("栈桥无法启动。请检查 WebView2 运行时和用户目录权限。\n\n{error:#}")
@@ -681,6 +684,11 @@ fn main() -> Result<()> {
     }
     result
 }
+#[cfg(windows)]
+fn check_ui() -> bool {
+    std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-ui"))
+}
+
 fn run() -> Result<()> {
     let events = EventLoopBuilder::<Message>::with_user_event().build();
     let preferences =
@@ -749,6 +757,8 @@ fn run() -> Result<()> {
         id: 0,
         runtime: tokio::runtime::Runtime::new()?,
     };
+    #[cfg(windows)]
+    let diagnostic = check_ui();
     events.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         let _ = &window;
@@ -756,6 +766,10 @@ fn run() -> Result<()> {
         if let Some(deadline) = app.startup_deadline {
             if std::time::Instant::now() >= deadline {
                 app.startup_deadline = None;
+                if diagnostic {
+                    *flow = ControlFlow::ExitWithCode(20);
+                    return;
+                }
                 rfd::MessageDialog::new()
                     .set_title("栈桥-StackPier")
                     .set_level(rfd::MessageLevel::Error)
@@ -774,6 +788,11 @@ fn run() -> Result<()> {
                 ..
             } => {
                 app.sessions.clear();
+                #[cfg(windows)]
+                if diagnostic {
+                    *flow = ControlFlow::ExitWithCode(21);
+                    return;
+                }
                 *flow = ControlFlow::Exit;
             }
             Event::UserEvent(msg) => {
@@ -784,10 +803,23 @@ fn run() -> Result<()> {
                     }
                     _ => (Value::Null, Value::Null),
                 };
+                #[cfg(windows)]
+                if diagnostic && action == "uiCheck" {
+                    *flow = ControlFlow::ExitWithCode(if id == 0 { 0 } else { 22 });
+                    return;
+                }
                 if let Err(e) = app.handle(msg) {
                     app.send(
                         json!({"type":"error","id":id,"action":action,"message":format!("{e:#}")}),
                     );
+                }
+                #[cfg(windows)]
+                if diagnostic && action == "init" {
+                    // Run inside the shipping WebView after its normal preferences reply.
+                    app.startup_deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
+                    if app.view.evaluate_script(include_str!("../tests/check-ui.js")).is_err() {
+                        *flow = ControlFlow::ExitWithCode(23);
+                    }
                 }
             }
             _ => (),
