@@ -6,6 +6,86 @@ permissions:
   contents: read
 
 jobs:
+  macos:
+    if: startsWith(github.event.head_commit.message, 'Release v') || startsWith(github.event.head_commit.message, 'Package v')
+    runs-on: macos-15
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.install.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install and verify the Apple Silicon package
+        id: install
+        shell: bash
+        run: |
+          subject=$(git log -1 --format=%s)
+          [[ "$subject" =~ ^(Release|Package)\ (v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || exit 1
+          version=${BASH_REMATCH[2]}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cd "$version"
+          shasum -a 256 -c mac.sha256
+          test "$(uname -m)" = arm64
+          app=/Applications/栈桥-StackPier.app
+          test ! -e "$app"
+          sudo installer -pkg StackPier-macOS-arm64.pkg -target /
+          codesign --verify --strict "$app"
+          test -x "$app/Contents/MacOS/stackpier"
+          test "$(lipo -archs "$app/Contents/MacOS/stackpier")" = arm64
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${version#v}"
+
+  # Refresh the Mac installer without rebuilding or replacing either Windows binary.
+  package:
+    if: startsWith(github.event.head_commit.message, 'Package v')
+    needs: macos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Update installer and verify all three release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.macos.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$VERSION"
+          pkg=StackPier-macOS-arm64.pkg
+          zip=StackPier-macOS-arm64.zip
+          shasum -a 256 -c mac.sha256
+          api="repos/$GITHUB_REPOSITORY/releases/tags/$VERSION"
+          gh api "$api" > before.json
+          jq -e '(.draft or .immutable) | not' before.json
+          digest() {
+            jq -er --arg name "$1" '.assets[] | select(.name==$name and .state=="uploaded") | .digest' "$2"
+          }
+          verify() {
+            test "$(digest "$1" "$2")" = "sha256:$(sha256sum "$1" | cut -d' ' -f1)"
+          }
+          windows=(StackPier-Windows-x64-Setup.exe StackPier-Windows-x64.exe)
+          gh release download "$VERSION" -R "$GITHUB_REPOSITORY" -p "${windows[0]}" -p "${windows[1]}"
+          for file in "${windows[@]}"; do verify "$file" before.json; done
+          if ! digest "$pkg" before.json >/dev/null; then
+            gh release upload "$VERSION" "$pkg" -R "$GITHUB_REPOSITORY"
+          fi
+          gh api "$api" > uploaded.json
+          verify "$pkg" uploaded.json
+          sha256sum "${windows[@]}" "$pkg" > SHA256SUMS.txt
+          gh release upload "$VERSION" SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
+          gh release edit "$VERSION" --notes-file notes.md -R "$GITHUB_REPOSITORY"
+          gh api "$api" > updated.json
+          for file in "${windows[@]}" "$pkg" SHA256SUMS.txt; do verify "$file" updated.json; done
+          # Only retire an old ZIP if an identical copy is archived in downloads.
+          if [[ -f "$zip" ]] && digest "$zip" updated.json >/dev/null; then
+            verify "$zip" updated.json
+            gh release delete-asset "$VERSION" "$zip" --yes -R "$GITHUB_REPOSITORY"
+          fi
+
   windows:
     if: startsWith(github.event.head_commit.message, 'Release v')
     runs-on: windows-latest
@@ -93,7 +173,7 @@ jobs:
           retention-days: 5
 
   release:
-    needs: windows
+    needs: [windows, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -114,7 +194,7 @@ jobs:
         run: |
           cd "$VERSION"
           sha256sum --check --strict mac.sha256
-          files=(StackPier-Windows-x64.exe StackPier-Windows-x64-Setup.exe StackPier-macOS-arm64.zip)
+          files=(StackPier-Windows-x64.exe StackPier-Windows-x64-Setup.exe StackPier-macOS-arm64.pkg)
           sha256sum "${files[@]}" > SHA256SUMS.txt
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
             --title "栈桥-StackPier $VERSION" --notes-file notes.md "${files[@]}" SHA256SUMS.txt
