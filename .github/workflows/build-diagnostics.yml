@@ -1,0 +1,19 @@
+name: Windows compiler diagnostics
+on:
+  push:
+    branches: [downloads]
+    paths: [.github/workflows/build-diagnostics.yml]
+permissions:
+  actions: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize compiler errors from the failed Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/163145609712/logs" > "$RUNNER_TEMP/build.log"
+          grep -Ei 'error( |:|\[)|failed to (compile|run)|LNK[0-9]{4}|unresolved external|invalid (command|parameter)|warning [0-9]{4}|File: failed|fatal error' "$RUNNER_TEMP/build.log" | tail -12 | cut -c1-350 | while read -r line; do
+            echo "::warning::${line//'%'/'%25'}"
+          done
