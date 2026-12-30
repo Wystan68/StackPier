@@ -13,7 +13,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/163145609712/logs" > "$RUNNER_TEMP/build.log"
-          grep -Ei 'error( |:|\[)|failed to (compile|run)|LNK[0-9]{4}|unresolved external|invalid (command|parameter)|warning [0-9]{4}|File: failed|fatal error' "$RUNNER_TEMP/build.log" | tail -12 | cut -c1-350 | while read -r line; do
-            echo "::warning::${line//'%'/'%25'}"
-          done
+          python3 - <<'PYTHON'
+          import os,re,subprocess,zipfile,io
+          url = 'repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/52714796598/logs'
+          result = subprocess.run(['gh','api',url],capture_output=True)
+          if result.returncode:
+              print('::warning::Log retrieval failed: ' + result.stderr.decode()[:160].splitlines()[0])
+              exit()
+          logs=zipfile.ZipFile(io.BytesIO(result.stdout))
+          build=[name for name in logs.namelist() if 'Compile single' in name or name.endswith('_windows.txt')]
+          for item in build[:1]:
+              lines=logs.read(item).decode('utf-8','replace').splitlines()
+              errors=[l for l in lines if re.search('error|failed|exception|LNK[0-9]{4}|not recognized|cannot find|invalid|missing|unexpected|cannot bind|not found|warning [0-9]{4}',l,re.I)]
+              print('::warning::Compiler messages: '+str(len(errors))+' of '+str(len(lines))+' lines')
+              for line in errors[-16:]:
+                  if re.search('token|secret|password|credential|authorization',line,re.I):continue
+                  print('::warning::'+line[:370].replace('%','%25'))
+          PYTHON
