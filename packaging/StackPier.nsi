@@ -8,10 +8,13 @@ Unicode true
 !include "Sections.nsh"
 
 !define APP "栈桥-StackPier"
+!ifndef PAYLOAD
+  !define PAYLOAD "..\dist\StackPier-Windows-x64.exe"
+!endif
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\StackPier"
 !define WEBVIEW "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Name "${APP}"
-OutFile "../dist/StackPier-Windows-x64-Setup.exe"
+OutFile "..\dist\StackPier-Windows-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\StackPier"
 RequestExecutionLevel user
 !define MUI_COMPONENTSPAGE_NODESC
@@ -50,7 +53,7 @@ Section "StackPier"
   SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "/oname=${APP}.exe" "../dist/StackPier-Windows-x64.exe"
+  File /oname=${APP}.exe "${PAYLOAD}"
   SetRegView 64
   ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
   ReadRegStr $1 HKCU "${UNKEY}" "DisplayVersion"
@@ -58,9 +61,9 @@ Section "StackPier"
   ${AndIf} $1 == "0.6.0"
     Delete "$INSTDIR\WebView2Loader.dll"
   ${EndIf}
-  File "/oname=StackPier-LICENSE" "../LICENSE"
+  File /oname=StackPier-LICENSE "..\LICENSE"
   SetOutPath "$INSTDIR\Licenses"
-  File "../ui/vendor/*-LICENSE"
+  File "..\ui\vendor\*-LICENSE"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe"

@@ -21,5 +21,10 @@ $digest = (Get-FileHash $res).Hash
 $inputRes = "target/windows-resources/$digest.res"
 Copy-Item $res $inputRes -Force
 cargo rustc --locked --release --target $target -- -C "link-arg=$inputRes"
-Copy-Item "target/$target/release/stackpier.exe" dist/StackPier-Windows-x64.exe -Force
-& $nsis /V2 /WX /INPUTCHARSET UTF8 "/DVERSION=$version" packaging/StackPier.nsi
+$payload = Join-Path $PSScriptRoot 'dist\StackPier-Windows-x64.exe'
+Copy-Item "target/$target/release/stackpier.exe" -Destination $payload -Force
+if (!(Test-Path -LiteralPath $payload -PathType Leaf)) { throw "Missing $payload" }
+Push-Location packaging
+try {
+    & $nsis /V3 /WX /INPUTCHARSET UTF8 "/DVERSION=$version" "/DPAYLOAD=$payload" StackPier.nsi
+} finally { Pop-Location }
