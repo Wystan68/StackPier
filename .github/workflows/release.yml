@@ -42,7 +42,7 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
           rustup default stable-x86_64-pc-windows-msvc
           rustc --version
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -53,12 +53,41 @@ jobs:
             msvc-x64-${{ hashFiles('source/Cargo.lock') }}-
       - name: Compile single EXE and installer
         shell: pwsh
-        run: ./source/build-windows.ps1
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "windows.log"
+          try {
+            & ./source/build-windows.ps1 *>&1 | Tee-Object -FilePath $log
+          } catch {
+            Write-Host "::error::$($_.InvocationInfo.PositionMessage -replace '[\r\n]+',' ') $($_.Exception.Message)"
+            if (Test-Path $log) {
+              Get-Content $log -Tail 20 | ForEach-Object { Write-Host "::error::$($_.Substring(0, [Math]::Min($_.Length,450)))" }
+            }
+            throw
+          }
       - name: Launch single file and test both installer options, interface, and uninstall
         shell: pwsh
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: ./source/tests/windows.ps1
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "windows.log"
+          try {
+            & ./source/tests/windows.ps1 *>&1 | Tee-Object -FilePath $log
+          } catch {
+            Write-Host "::error::$($_.InvocationInfo.PositionMessage -replace '[\r\n]+',' ') $($_.Exception.Message)"
+            if (Test-Path $log) {
+              Get-Content $log -Tail 20 | ForEach-Object { Write-Host "::error::$($_.Substring(0, [Math]::Min($_.Length,450)))" }
+            }
+            throw
+          }
+      - uses: actions/cache/save@v4
+        if: always() && !cancelled()
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            source/target
+          key: msvc-x64-${{ hashFiles('source/Cargo.lock') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with:
           name: tested-windows
