@@ -2,7 +2,6 @@ name: Publish StackPier
 on:
   push:
     branches: [downloads]
-
 permissions:
   contents: read
 
@@ -10,43 +9,62 @@ jobs:
   windows:
     if: startsWith(github.event.head_commit.message, 'Release v')
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     outputs:
       version: ${{ steps.check.outputs.version }}
+      source: ${{ steps.check.outputs.source }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - id: check
-        name: Verify packages and test per-user install and removal
+        name: Identify source revision
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $version = git log -1 --format=%s
-          if ($version -cnotmatch '^Release (v[0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Invalid release subject' }
+          $subject = git log -1 --format=%s
+          if ($subject -cnotmatch '^Release (v[0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Invalid release subject' }
           $version = $Matches[1]
+          $sha = (Get-Content "$version/source.txt" -Raw).Trim()
+          if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Expected a full Git commit ID' }
           "version=$version" >> $env:GITHUB_OUTPUT
-          Set-Location $version
-          foreach ($line in Get-Content ./SHA256SUMS.txt) {
-            if ($line -notmatch '^([a-f0-9]{64})  ([a-zA-Z0-9._-]+)$') { throw 'Invalid checksum entry' }
-            if ((Get-FileHash $Matches[2]).Hash -ne $Matches[1]) { throw "Checksum mismatch: $line" }
-          }
-          Expand-Archive ./StackPier-Windows-x64.zip -DestinationPath "$env:RUNNER_TEMP/portable"
-          $source = "$env:RUNNER_TEMP/portable/栈桥-StackPier-Windows-x64"
-          $dir = "$env:LOCALAPPDATA\Programs\StackPier"
-          $link = Join-Path ([Environment]::GetFolderPath('Programs')) '栈桥-StackPier.lnk'
-          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\StackPier'
-          $setup = Start-Process .\StackPier-Windows-x64-Setup.exe -ArgumentList '/S' -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Setup exit code $($setup.ExitCode)" }
-          foreach ($file in '栈桥-StackPier.exe', 'WebView2Loader.dll') {
-            if ((Get-FileHash "$dir/$file").Hash -ne (Get-FileHash "$source/$file").Hash) { throw "Mismatch: $file" }
-          }
-          if (!(Test-Path $link) -or (Get-ItemProperty $key).DisplayVersion -ne $version.Substring(1)) { throw 'Registration failed' }
-          $remove = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru
-          if ($remove.ExitCode -ne 0) { throw 'Uninstaller failed' }
-          foreach ($path in $link, $key, "$dir\栈桥-StackPier.exe", "$dir\WebView2Loader.dll") {
-            if (Test-Path $path) { throw "Not removed: $path" }
-          }
+          "source=$sha" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.check.outputs.source }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          rustup default stable-x86_64-pc-windows-msvc
+          rustc --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            source/target
+          key: msvc-x64-${{ hashFiles('source/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            msvc-x64-${{ hashFiles('source/Cargo.lock') }}-
+      - name: Compile single EXE and installer
+        shell: pwsh
+        run: ./source/build-windows.ps1
+      - name: Launch single file and test both installer options, interface, and uninstall
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./source/tests/windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-windows
+          path: source/dist/StackPier-Windows-x64*.exe
+          if-no-files-found: error
+          retention-days: 5
 
   release:
     needs: windows
@@ -58,13 +76,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Publish verified downloads for an existing source tag
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows
+          path: ${{ needs.windows.outputs.version }}
+      - name: Publish binaries after all tests pass
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.windows.outputs.version }}
+          SOURCE: ${{ needs.windows.outputs.source }}
         run: |
           cd "$VERSION"
-          sha256sum --check --strict SHA256SUMS.txt
-          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "栈桥-StackPier $VERSION" --notes-file notes.md \
-            StackPier-Windows-x64-Setup.exe StackPier-Windows-x64.zip StackPier-macOS-arm64.zip SHA256SUMS.txt
+          sha256sum --check --strict mac.sha256
+          files=(StackPier-Windows-x64.exe StackPier-Windows-x64-Setup.exe StackPier-macOS-arm64.zip)
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
+            --title "栈桥-StackPier $VERSION" --notes-file notes.md "${files[@]}" SHA256SUMS.txt
