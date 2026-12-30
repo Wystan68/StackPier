@@ -2,7 +2,7 @@
 
 用 Rust 开发的 SSH 桌面客户端。在同一窗口里操作终端、传输文件、查看服务器状态，也能直接向 AI 运维助手提问。
 
-[下载最新版本](https://github.com/Wystan68/StackPier/releases/latest) · Windows x64（安装版、便携版）和 macOS（Apple Silicon）
+[下载最新版本](https://github.com/Wystan68/StackPier/releases/latest) · Windows x64（单文件版、安装版）和 macOS（Apple Silicon）
 
 ![栈桥工作界面，左侧显示服务器与监控曲线，中间是终端和 AI 对话，右侧是 SFTP 文件列表。图中使用模拟数据。](docs/stackpier.png)
 

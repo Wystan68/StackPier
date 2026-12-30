@@ -228,6 +228,8 @@ impl Drop for Session {
     }
 }
 struct App {
+    #[cfg(windows)]
+    startup_deadline: Option<std::time::Instant>,
     view: WebView,
     proxy: EventLoopProxy<Message>,
     book: Result<Book>,
@@ -389,6 +391,10 @@ impl App {
                 self.send(json!({"type":"passwordSaved","saved":false}));
             }
             Request::Init => {
+                #[cfg(windows)]
+                {
+                    self.startup_deadline = None;
+                }
                 self.send(json!({"type":"preferences","preferences":self.preferences}));
                 self.profiles()?;
             }
@@ -603,6 +609,55 @@ fn html() -> String {
         )
 }
 
+// Wry maps stackpier://localhost/ to this virtual origin on WebView2.
+// No listener or files on disk are involved.
+#[cfg(windows)]
+const UI_ORIGIN: &str = "https://stackpier.localhost/";
+
+#[cfg(any(windows, test))]
+fn ui_response(
+    request: &wry::http::Request<Vec<u8>>,
+) -> wry::http::Response<std::borrow::Cow<'static, [u8]>> {
+    use wry::http::{Method, Response};
+    let ok = request.method() == Method::GET && request.uri() == "stackpier://localhost/";
+    Response::builder()
+        .status(if ok { 200 } else { 404 })
+        .header("Content-Type", "text/html; charset=utf-8")
+        .header("Cache-Control", "no-store")
+        .body(if ok {
+            html().into_bytes().into()
+        } else {
+            Vec::new().into()
+        })
+        .unwrap()
+}
+
+#[test]
+fn embedded_interface_is_limited_to_the_app_document() {
+    use wry::http::Request;
+    let get = |url| ui_response(&Request::get(url).body(Vec::new()).unwrap());
+    let page = get("stackpier://localhost/");
+    assert_eq!(page.status(), 200);
+    let body = std::str::from_utf8(page.body()).unwrap();
+    assert!(body.contains("id=\"connect\"") && body.contains("post('init')"));
+    for url in [
+        "stackpier://localhost/secret",
+        "stackpier://localhost/?next=1",
+        "stackpier://other/",
+    ] {
+        assert_eq!(get(url).status(), 404);
+    }
+    assert_eq!(
+        ui_response(
+            &Request::post("stackpier://localhost/")
+                .body(Vec::new())
+                .unwrap()
+        )
+        .status(),
+        404
+    );
+}
+
 fn main() -> Result<()> {
     let result = run();
     #[cfg(windows)]
@@ -658,18 +713,33 @@ fn run() -> Result<()> {
         wry::WebContext::new(Some(data))
     };
     #[cfg(windows)]
-    let web = WebViewBuilder::new_with_web_context(&mut context);
+    let web = {
+        use wry::WebViewBuilderExtWindows;
+        WebViewBuilder::new_with_web_context(&mut context)
+            .with_https_scheme(true)
+            .with_custom_protocol("stackpier".into(), |_, request| ui_response(&request))
+            .with_url("stackpier://localhost/")
+            .with_navigation_handler(|url| url == UI_ORIGIN)
+            // Avoid a blank compositor surface on remote desktops and older drivers.
+            .with_additional_browser_args("--disable-gpu")
+    };
     #[cfg(not(windows))]
-    let web = WebViewBuilder::new();
-    let view = web
+    let web = WebViewBuilder::new()
         .with_html(html())
-        .with_navigation_handler(|url| url == "about:blank")
+        .with_navigation_handler(|url| url == "about:blank");
+    let view = web
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
+            #[cfg(windows)]
+            if req.uri() != UI_ORIGIN {
+                return;
+            }
             let _ = channel.send_event(Message::Request(req.into_body()));
         })
         .build(&window)?;
     let mut app = App {
+        #[cfg(windows)]
+        startup_deadline: Some(std::time::Instant::now() + std::time::Duration::from_secs(25)),
         view,
         proxy,
         book: Book::load(),
@@ -682,6 +752,22 @@ fn run() -> Result<()> {
     events.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         let _ = &window;
+        #[cfg(windows)]
+        if let Some(deadline) = app.startup_deadline {
+            if std::time::Instant::now() >= deadline {
+                app.startup_deadline = None;
+                rfd::MessageDialog::new()
+                    .set_title("栈桥-StackPier")
+                    .set_level(rfd::MessageLevel::Error)
+                    .set_description(app.preferences.label(
+                        "界面加载超时。请修复或更新 Microsoft Edge WebView2 运行时，然后重试。",
+                        "The interface did not load. Repair or update Microsoft Edge WebView2 Runtime and try again.",
+                    )).show();
+                *flow = ControlFlow::Exit;
+                return;
+            }
+            *flow = ControlFlow::WaitUntil(deadline);
+        }
         match event {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
