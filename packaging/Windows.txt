@@ -1,0 +1,14 @@
+栈桥-StackPier 0.6.0 · Windows x64
+
+将压缩包完整解压到本地文件夹，双击 栈桥-StackPier.exe。请将 WebView2Loader.dll 保留在同一目录。
+适用于 64 位 Windows 10/11，需要 Microsoft Edge WebView2 Runtime。
+如系统缺少运行时，请从微软网站安装 Evergreen 运行时：
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+左下角「设置」可以切换简体中文和 English，分别设置界面字号和终端字号。
+在「设置 → 模型设置与服务器操作规范」中点击「服务器操作规范」，可编辑或恢复默认提示词。
+连接配置和助手设置保存在 %APPDATA%\StackPier。
+选择记住的密码和模型密钥保存在当前用户的 Windows 凭据管理器。
+服务器运行状态监控需要远端为支持 /proc 的 Linux 系统。
+
+WebView2Loader.dll 由 Microsoft 提供。界面组件许可见 Licenses 目录。

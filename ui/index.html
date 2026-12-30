@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;">
+<style>/*XCSS*/
+/*STYLE*/</style>
+</head>
+<body>
+<!--ICONS-->
+<aside>
+  <div class="brand"><img class="logo" src="data:image/png;base64,/*LOGO*/" alt=""><span>栈桥-StackPier</span><button id="new" class="primary" title="新建连接"><i data-i="plus"></i></button></div>
+  <div class="savedTitle">服务器 <span id="count">0</span></div>
+  <label class="searchBox"><i data-i="search"></i><input id="filter" placeholder="搜索服务器" spellcheck="false"></label>
+  <div id="profiles"></div>
+  <div id="empty">暂无连接</div>
+  <div id="sidebarBottom">
+    <section id="monitor" hidden>
+      <button id="details"><i data-i="activity"></i>运行状态<i data-i="expand"></i></button>
+      <div id="charts"></div>
+      <div id="quickStats">
+        <button data-open-panel="mounts" title="磁盘挂载"><i data-i="hard-drive"></i>挂载</button>
+        <button data-open-panel="docker" title="Docker 容器"><i data-i="container"></i>Docker</button>
+        <button data-open-panel="processes" title="进程列表"><i data-i="list-tree"></i>进程</button>
+      </div>
+      <div id="statsNote"></div>
+    </section>
+    <button id="configure"><i data-i="settings"></i>设置<i data-i="chevron-right"></i></button>
+  </div>
+</aside>
+<div id="desk">
+  <div id="tabsBar" hidden><div id="tabs"></div><button id="addTab" title="新建连接"><i data-i="plus"></i></button><button id="toggleFiles" title="收起或显示文件栏"><i data-i="panel-right"></i></button></div>
+  <main id="login">
+  <header>
+    <div class="headText"><h1 id="title">新建连接</h1><p id="subtitle">输入服务器信息，开始远程会话</p></div>
+    <span id="status"><b></b><span>未连接</span></span>
+
+  </header>
+  <section id="start">
+    <form id="form">
+      <fieldset id="fields">
+      <div class="protocol"><button id="ssh" type="button" class="selected"><i data-i="square-terminal"></i> SSH</button><button id="ftp" type="button"><i data-i="folder"></i> FTP</button></div>
+      <label>连接名称 <span>选填</span><input id="alias" placeholder="例如，开发服务器" maxlength="64"></label>
+      <div class="address"><label>主机地址<input id="host" placeholder="IP 地址或域名" spellcheck="false" required></label><label>端口<input type="number" id="port" min="1" max="65535" value="22" required></label></div>
+      <label>用户名<input id="user" placeholder="输入登录用户名" autocomplete="off" spellcheck="false" required></label>
+      <div class="secretTitle"><label for="secret" id="secretLabel">密码</label><button type="button" id="auth"><i data-i="key-round"></i>使用私钥</button></div>
+      <div id="keyRow" hidden><input id="key" readonly placeholder="请选择 SSH 私钥"><button type="button" id="pick"><i data-i="folder-open"></i>选择</button></div>
+      <div class="secret"><input type="password" id="secret" placeholder="输入登录密码" autocomplete="off"><button id="eye" type="button" title="显示或隐藏密码"><i data-i="eye"></i></button></div>
+      <div class="saveOptions">
+        <label class="remember"><input type="checkbox" checked id="save">保存此连接</label>
+        <label class="remember" id="passwordOption"><input type="checkbox" id="savePassword">记住密码 · {{VAULT}}</label>
+      </div>
+      <button class="primary" id="connect">连接服务器<i data-i="arrow-right"></i></button>
+      </fieldset>
+      <button type="button" id="cancel" hidden>取消连接</button>
+    </form>
+    <div class="intro">
+      <svg class="illustration" viewBox="0 0 320 255" aria-hidden="true">
+        <defs>
+          <linearGradient id="top" x2=".8" y2=".9"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#cddfff"/></linearGradient>
+          <linearGradient id="front" x2="1" y2="0"><stop stop-color="#92b8ff"/><stop offset="1" stop-color="#598bfa"/></linearGradient>
+          <linearGradient id="side" x2="1" y2=".5"><stop stop-color="#3469e2"/><stop offset="1" stop-color="#74a7ff"/></linearGradient>
+          <linearGradient id="chip" x2=".5" y2="1"><stop stop-color="#538aff"/><stop offset="1" stop-color="#2355dc"/></linearGradient>
+          <pattern id="grid" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0 0L60 30M0 30L60 0" stroke="#648dec" opacity=".12" fill="none"/></pattern>
+          <g id="rack">
+            <path d="M71 80v20q0 5 6 8l76 38q7 3 14 0l76-38q6-3 6-8V80Z" fill="url(#side)"/>
+            <path d="M71 80v20q0 5 6 8l76 38 7 1V113Z" fill="url(#front)"/>
+            <path d="M75 74l78-39q7-3 14 0l78 39q9 5 0 10l-78 39q-7 3-14 0L75 84q-9-5 0-10Z" fill="url(#top)" stroke="white" stroke-width="1.6"/>
+            <path d="M84 97l32 16" stroke="#295bc4" stroke-width="4" stroke-linecap="round"/>
+            <g transform="translate(132 121) skewY(26)"><circle r="2.5" fill="#dbeaff"/><circle cx="10" r="2.5" fill="#eaffff"/></g>
+            <path d="M182 124l38-19" stroke="#a4c9ff" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="234" cy="99" r="3" fill="#87ffe3"/>
+          </g>
+        </defs>
+        <path fill="url(#grid)" d="M0 70h320v180H0Z"/>
+        <g stroke="#93baff" stroke-width="1.5" fill="none"><path d="M96 146l-52 26 42 21v26M189 166l61 30 41-20M125 118L48 80M195 110l81-41"/><path d="M156 180l-102-51H20M190 134l80 39 36-18" stroke-dasharray="4 4"/></g>
+        <g fill="#79aaff" stroke="white" stroke-width="2"><circle cx="48" cy="80" r="5"/><circle cx="86" cy="219" r="5"/><circle cx="291" cy="176" r="5"/><circle cx="276" cy="69" r="5"/><circle cx="20" cy="129" r="5"/></g>
+        <path d="M160 115L267 168 160 222 53 168Z" fill="#73a5ff" opacity=".17"/>
+        <use href="#rack" y="61"/><use href="#rack" y="30"/><use href="#rack"/>
+        <g transform="matrix(1 .5 -1 .5 160 51)">
+          <rect width="56" height="56" rx="12" fill="url(#chip)"/>
+          <path d="M14 17l10 10-10 10m15 0h12" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5"/>
+        </g>
+      </svg>
+      <div id="features"></div>
+    </div>
+  </section>
+
+  </main>
+  <section id="workspace" hidden>
+    <div id="center">
+      <div id="shell">
+        <div class="bar"><span class="lamp"></span><span id="shellName"></span><button id="clear" title="清屏"><i data-i="eraser"></i></button><button id="quote" title="将选中的终端文本加入问题"><i data-i="message-square-quote"></i></button><button id="expandShell" title="切换终端全高"><i data-i="maximize-2"></i></button></div>
+        <div id="terminals"></div>
+      </div>
+      <div id="grip" title="拖动调整终端与 AI 对话高度"></div>
+      <div id="chat">
+        <div class="bar aiBar">
+          <strong><i data-i="sparkles"></i>运维助手</strong>
+          <button id="targets" title="选择 Agent 可使用的服务器"><i data-i="server"></i><span id="targetLabel"></span><i data-i="chevron-down"></i></button>
+          <button id="modelButton" title="配置模型"><span id="modelName">配置模型</span><i data-i="settings-2"></i></button>
+          <button id="notes" title="各服务器独立备注"><i data-i="notebook-pen"></i></button>
+          <button id="clearChat" title="清空当前对话"><i data-i="trash-2"></i></button>
+          <button id="expandChat" title="切换对话全高"><i data-i="maximize-2"></i></button>
+        </div>
+        <div id="messages" aria-live="polite"></div>
+        <div id="composer">
+          <textarea rows="2" id="question" placeholder="询问所选服务器的状态，或描述需要排查的问题…" maxlength="6000"></textarea>
+          <div><span id="disclosure"></span><button id="send" class="primary" title="发送 · Enter，换行 · Shift + Enter"><i data-i="arrow-up"></i></button></div>
+        </div>
+      </div>
+    </div>
+    <section id="files">
+      <div class="bar"><strong><i data-i="folder-open"></i><span id="fileTitle">远程文件</span></strong><button id="refresh" title="刷新"><i data-i="refresh-cw"></i></button><button id="upload"><i data-i="upload"></i>上传</button></div>
+      <div class="tools"><button id="up" title="上级目录"><i data-i="arrow-up"></i></button><form id="pathForm"><input id="path" aria-label="远程路径" spellcheck="false" value="."></form><button id="searchFile" title="在当前目录搜索"><i data-i="search"></i></button></div>
+      <input id="fileFilter" placeholder="筛选当前目录" hidden>
+      <div class="table"><table><thead><tr><th><button id="sortName">名称 ↕</button></th><th><button id="sortSize">大小 ↕</button></th><th></th></tr></thead><tbody id="entries"></tbody></table><div id="noFiles"></div></div>
+      <div id="fileStatus" role="status"></div>
+    </section>
+  </section>
+</div>
+<dialog id="passwordDialog" aria-labelledby="passwordTitle">
+  <form id="passwordForm">
+    <h2 id="passwordTitle">管理登录密码</h2>
+    <p id="passwordHost"></p>
+    <label id="passwordField">登录密码<input type="password" id="newPassword" required autocomplete="off" placeholder="输入要保存的密码"></label>
+    <p id="passwordHelp"></p>
+    <footer><button type="button" id="forgetPassword">忘记密码</button><button type="button" data-close>取消</button><button class="primary" id="applyPassword">保存密码</button></footer>
+  </form>
+</dialog>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">设置</h2>
+  <form id="preferences">
+    <label for="language">界面语言 / Language</label>
+    <select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
+    <label for="fontSize">界面字号</label>
+    <select id="fontSize"></select>
+    <label for="terminalSize">终端字号</label>
+    <select id="terminalSize"></select>
+    <section class="sample"><strong>显示预览</strong><span>已连接服务器</span><code>user@server ~ $ uptime</code></section>
+    <button type="button" id="modelSettings"><i data-i="settings-2"></i>模型设置与服务器操作规范<i data-i="chevron-right"></i></button>
+    <span id="prefStatus" role="status"></span>
+    <footer><button type="button" id="defaultSize">恢复默认字号</button><button type="button" data-close>取消</button><button id="savePrefs" class="primary">保存</button></footer>
+  </form>
+</dialog>
+<dialog id="config">
+  <h2>模型设置</h2>
+  <p>使用兼容 OpenAI Chat Completions 的模型服务。</p>
+  <form id="configForm">
+    <label>API 地址<input id="endpoint" type="url" placeholder="https://example.com/v1 或 http://127.0.0.1:11434/v1" required></label>
+    <label>模型名称<input id="model" required placeholder="输入服务商提供的模型 ID" maxlength="200"></label>
+    <label>API Key<input id="apiKey" autocomplete="off" type="password" placeholder="本地模型可留空"></label>
+    <label class="check"><input type="checkbox" id="remember">将 API Key 存入 {{VAULT}}</label>
+    <label class="check" id="clearKeyLabel" hidden><input type="checkbox" id="clearKey">移除已配置的密钥</label>
+    <label class="check"><input type="checkbox" id="persist">在本机保存对话记录（每组最近 30 轮）</label>
+    <button type="button" id="editPrompt"><i data-i="notebook-pen"></i>服务器操作规范<span id="promptMode"></span><i data-i="chevron-right"></i></button>
+    <small>发送时仅提供所选主机的标识、监控、备注及相关对话。终端内容需手动引用。切换接口后请重新填写密钥。</small>
+    <span id="configStatus" role="status"></span>
+    <footer><button type="button" id="test">保存并测试</button><button type="button" data-close>取消</button><button class="primary">保存</button></footer>
+  </form>
+</dialog>
+<dialog id="rulesDialog" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">服务器操作规范</h2>
+  <p>作为系统提示词应用于所有服务器，从下一次提问生效。请勿填写密码或密钥。</p>
+  <textarea id="prompt" aria-label="系统提示词" spellcheck="false" maxlength="16000"></textarea>
+  <div class="ruleInfo"><span>检查范围和执行确认由程序控制。</span><span id="ruleCount"></span></div>
+  <details id="protocolDetails"><summary>查看固定的工具调用格式</summary><pre id="protocol"></pre></details>
+  <span id="ruleStatus" role="status"></span>
+  <footer><button id="resetPrompt">恢复默认</button><button data-close>取消</button><button id="savePrompt" class="primary">保存规范</button></footer>
+</dialog>
+<dialog id="chooseTargets"><h2>选择服务器</h2><p>Agent 会合并所选主机的独立上下文。每个主机组合拥有单独的对话。</p><section id="targetList"></section><footer><button id="only">仅当前主机</button><button data-close>取消</button><button id="applyTargets" class="primary">确认选择</button></footer></dialog>
+<dialog id="noteDialog"><h2>服务器备注</h2><p>在本机单独保存各主机的用途、环境和运维约束。请勿填写凭据。</p><select id="noteHost"></select><textarea id="noteText" rows="6" maxlength="1600"></textarea><footer><button data-close>取消</button><button id="saveNote" class="primary">保存当前备注</button></footer></dialog>
+<dialog id="overview" aria-labelledby="statusTitle">
+  <header><strong id="statusTitle">运行状态</strong><span class="lamp"></span><span id="system"></span><button data-close title="关闭"><i data-i="x"></i></button></header>
+  <nav id="statusTabs" aria-label="监控视图">
+    <button data-panel="summary"><i data-i="activity"></i>概览</button>
+    <button data-panel="cpu"><i data-i="cpu"></i>CPU 核心</button>
+    <button data-panel="memory"><i data-i="memory-stick"></i>内存</button>
+    <button data-panel="mounts"><i data-i="hard-drive"></i>磁盘挂载</button>
+    <button data-panel="docker"><i data-i="container"></i>Docker 容器</button>
+    <button data-panel="network"><i data-i="network"></i>网络</button>
+    <button data-panel="processes"><i data-i="list-tree"></i>进程</button>
+  </nav>
+  <div id="largeCharts"></div>
+  <section id="resources" hidden>
+    <div id="resourceFacts"></div>
+    <div id="resourceChart"></div>
+  </section>
+  <div id="records" hidden>
+    <div class="recordTools">
+      <strong id="recordCount"></strong>
+      <div id="pages" hidden><button id="prevPage">上一页</button><span id="pageNumber"></span><button id="nextPage">下一页</button></div>
+      <label id="showVirtual" hidden><input type="checkbox" id="virtual">显示临时文件系统</label>
+      <label class="searchBox"><i data-i="search"></i><input id="recordFilter" type="search" placeholder="筛选" spellcheck="false"></label>
+      <button id="reloadPanel" title="立即刷新"><i data-i="refresh-cw"></i></button>
+    </div>
+    <div id="netTrends" hidden></div>
+    <div id="recordList"><table id="recordTable"><thead></thead><tbody></tbody></table><div id="recordEmpty" role="status"></div></div>
+  </div>
+  <footer><span id="panelHint"></span><span id="panelTime"></span></footer>
+</dialog>
+<dialog id="confirm"><h2 id="promptTitle"></h2><p id="promptBody"></p><code id="fingerprint"></code><div><button id="no">取消</button><button class="primary" id="yes">确认</button></div></dialog>
+<div id="toast" role="alert" hidden></div>
+<script>/*XTERM*/
+</script><script>/*FIT*/
+</script><script>/*MARKDOWN*/
+</script><script>/*I18N*/
+</script><script>/*PANELS*/
+</script><script>/*APP*/
+</script></body></html>
