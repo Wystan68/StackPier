@@ -35,3 +35,12 @@ cp ui/vendor/*-LICENSE "$out/Licenses/"
 cp packaging/Windows.txt "$out/README.txt"
 python3 packaging/archive.py "$out" "$out.zip"
 file "$out/栈桥-StackPier.exe" "$out/WebView2Loader.dll"
+
+# NSIS 3 (Homebrew: makensis) also produces a per-user Windows installer.
+if command -v makensis >/dev/null 2>&1; then
+    version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
+    makensis -V2 -WX "-DVERSION=$version" packaging/StackPier.nsi
+    file dist/StackPier-Windows-x64-Setup.exe
+else
+    echo 'ZIP only. Install makensis (NSIS 3) to also build the Windows installer.' >&2
+fi
