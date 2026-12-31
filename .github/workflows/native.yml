@@ -1,0 +1,110 @@
+name: Publish StackPier Native
+on:
+  push:
+    branches: [downloads]
+    paths: ['v0.6.1/native/**', '.github/workflows/native.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Apple Silicon installation
+        working-directory: v0.6.1/native
+        run: |
+          set -eu
+          shasum -a 256 -c inputs.sha256
+          app="/Applications/StackPier Native.app"
+          test ! -e "$app"
+          sudo installer -pkg StackPier-Native-macOS-arm64.pkg -target /
+          codesign --verify --strict "$app"
+          test "$(lipo -archs "$app/Contents/MacOS/stackpier")" = arm64
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = local.stackpier.native
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: source
+        shell: pwsh
+        run: |
+          $sha = (Get-Content v0.6.1/native/source.txt -Raw).Trim()
+          if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Bad source revision' }
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          path: source
+          persist-credentials: false
+      - name: Build and test native installer
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
+          $exe = (Resolve-Path v0.6.1/native/StackPier-Native-Windows-x64.exe).Path
+          $hash = (Get-FileHash $exe).Hash
+          if (!(Select-String -Path v0.6.1/native/inputs.sha256 -SimpleMatch "$hash  StackPier-Native-Windows-x64.exe")) { throw 'Bad input checksum' }
+          New-Item -ItemType Directory source/dist -Force
+          & $compiler /DNATIVE /DVERSION=0.6.1 "/DPAYLOAD=$exe" source\packaging\StackPier.nsi
+          if ($LASTEXITCODE) { throw 'NSIS failed' }
+          $setup = (Resolve-Path source/dist/StackPier-Native-Windows-x64-Setup.exe).Path
+          $dir = "$env:LOCALAPPDATA\Programs\StackPierNative"
+          if ((Start-Process $setup -ArgumentList '/S','/DESKTOP=0' -PassThru -Wait).ExitCode) { throw 'Setup failed' }
+          if ((Get-FileHash "$dir\StackPier-Native.exe").Hash -ne $hash) { throw 'Payload mismatch' }
+          if ((Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -PassThru -Wait).ExitCode) { throw 'Uninstall failed' }
+          if (Test-Path "$dir\StackPier-Native.exe") { throw 'Uninstall incomplete' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-setup
+          path: source/dist/StackPier-Native-Windows-x64-Setup.exe
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-setup
+          path: v0.6.1/native
+      - name: Append native installers and verify digests
+        working-directory: v0.6.1/native
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c inputs.sha256
+          files=(StackPier-Native-macOS-arm64.pkg StackPier-Native-Windows-x64-Setup.exe)
+          sha256sum "${files[@]}" > StackPier-Native-SHA256SUMS.txt
+          files+=(StackPier-Native-SHA256SUMS.txt)
+          api="repos/$GH_REPO/releases/tags/v0.6.1"
+          gh api "$api" > before.json
+          for file in "${files[@]}"; do
+            if ! jq -e --arg f "$file" 'any(.assets[]; .name==$f)' before.json >/dev/null; then
+              gh release upload v0.6.1 "$file"
+            fi
+          done
+          gh api "$api" > after.json
+          for file in "${files[@]}"; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --arg f "$file" --arg d "$digest" 'any(.assets[]; .name==$f and .digest==$d)' after.json
+          done
+          jq -r '.body' after.json > current.md
+          if ! grep -q 'StackPier-Native-Windows-x64-Setup.exe' current.md; then
+            echo >> current.md
+            cat notes.md >> current.md
+            gh release edit v0.6.1 --notes-file current.md
+          fi
