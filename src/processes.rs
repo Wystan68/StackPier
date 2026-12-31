@@ -93,10 +93,10 @@ impl Reader {
 
 #[derive(Default, Deserialize)]
 pub struct Query {
-    needle: String,
-    sort: String,
-    ascending: bool,
-    page: usize,
+    pub(crate) needle: String,
+    pub(crate) sort: String,
+    pub(crate) ascending: bool,
+    pub(crate) page: usize,
 }
 
 impl Snapshot {

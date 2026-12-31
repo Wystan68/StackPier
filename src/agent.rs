@@ -1,3 +1,4 @@
+use super::EventLoopProxy;
 use super::{
     Command, Message, Session, config_file,
     model::{Model, PROMPT, Settings, scrub},
@@ -9,7 +10,6 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
 };
-use tao::event_loop::EventLoopProxy;
 use tokio::{
     runtime::Runtime,
     sync::{mpsc, oneshot},

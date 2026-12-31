@@ -7,22 +7,33 @@ Unicode true
 !include "FileFunc.nsh"
 !include "Sections.nsh"
 
+!ifdef NATIVE
+  !define APP "StackPier-Native"
+  !define PRODUCT "StackPierNative"
+  !define OUTPUT "StackPier-Native-Windows-x64-Setup.exe"
+  !ifndef PAYLOAD
+    !define PAYLOAD "..\dist\StackPier-Native-Windows-x64.exe"
+  !endif
+!else
+!define PRODUCT "StackPier"
+!define OUTPUT "StackPier-Windows-x64-Setup.exe"
 !define APP "栈桥-StackPier"
 !ifndef PAYLOAD
   !define PAYLOAD "..\dist\StackPier-Windows-x64.exe"
 !endif
-!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\StackPier"
+!endif
+!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT}"
 !define WEBVIEW "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Name "${APP}"
-OutFile "..\dist\StackPier-Windows-x64-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\StackPier"
+OutFile "..\dist\${OUTPUT}"
+InstallDir "$LOCALAPPDATA\Programs\${PRODUCT}"
 RequestExecutionLevel user
 !define MUI_COMPONENTSPAGE_NODESC
 SetCompressor /SOLID lzma
 ManifestSupportedOS all
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APP}"
-VIAddVersionKey "FileDescription" "StackPier Setup (Windows x64)"
+VIAddVersionKey "FileDescription" "${APP} Setup (Windows x64)"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "StackPier contributors"
@@ -55,16 +66,20 @@ Section "StackPier"
   SetOutPath "$INSTDIR"
   File /oname=${APP}.exe "${PAYLOAD}"
   SetRegView 64
+!ifndef NATIVE
   ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
   ReadRegStr $1 HKCU "${UNKEY}" "DisplayVersion"
   ${If} $0 == $INSTDIR
   ${AndIf} $1 == "0.6.0"
     Delete "$INSTDIR\WebView2Loader.dll"
   ${EndIf}
+!endif
   File /oname=StackPier-LICENSE "..\LICENSE"
+!ifndef NATIVE
   SetOutPath "$INSTDIR\Licenses"
   File "..\ui\vendor\*-LICENSE"
   SetOutPath "$INSTDIR"
+!endif
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe"
   ReadRegDWORD $0 HKCU "${UNKEY}" "DesktopShortcut"
@@ -95,6 +110,7 @@ Function .onInit
     SetErrorLevel 1
     Abort
   ${EndIf}
+!ifndef NATIVE
   ; The default 32-bit registry view addresses EdgeUpdate under WOW6432Node.
   ReadRegStr $0 HKLM "${WEBVIEW}" "pv"
   ${If} $0 == ""
@@ -109,6 +125,7 @@ Function .onInit
       Abort
     ${EndIf}
   ${EndIf}
+!endif
   SetRegView 64
   ReadRegDWORD $0 HKCU "${UNKEY}" "DesktopShortcut"
   ${IfNot} ${Errors}
@@ -129,11 +146,13 @@ Section "Uninstall"
   SetRegView 64
   Delete "$INSTDIR\${APP}.exe"
   Delete "$INSTDIR\StackPier-LICENSE"
+!ifndef NATIVE
   Delete "$INSTDIR\Licenses\addon-fit-LICENSE"
   Delete "$INSTDIR\Licenses\lucide-static-LICENSE"
   Delete "$INSTDIR\Licenses\markdown-it-LICENSE"
   Delete "$INSTDIR\Licenses\xterm-LICENSE"
   RMDir "$INSTDIR\Licenses"
+!endif
   ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
   ${If} $0 != $INSTDIR
     Return

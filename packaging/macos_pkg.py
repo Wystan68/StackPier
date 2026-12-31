@@ -21,7 +21,10 @@ def build(app):
     if arch not in ("arm64", "x86_64"):
         raise ValueError(f"Unexpected target architecture: {arch}")
     run("codesign", "--verify", "--strict", app)
-    destination = app.parent / f"StackPier-macOS-{arch}.pkg"
+    native = info["CFBundleIdentifier"] == "local.stackpier.native"
+    name = "StackPier-Native" if native else "StackPier"
+    identifier = "com.github.Wystan68.StackPier" + (".native" if native else "") + ".pkg"
+    destination = app.parent / f"{name}-macOS-{arch}.pkg"
     with TemporaryDirectory(dir=app.parent) as directory:
         work = Path(directory)
         root = work / "payload"
@@ -37,7 +40,7 @@ def build(app):
         components.write_bytes(plistlib.dumps(bundles))
         package = work / "StackPier.pkg"
         run("pkgbuild", "--root", root, "--component-plist", components,
-            "--identifier", "com.github.Wystan68.StackPier.pkg", "--version", version,
+            "--identifier", identifier, "--version", version,
             "--install-location", "/Applications", "--ownership", "recommended", package)
         requirements = work / "requirements.plist"
         requirements.write_bytes(plistlib.dumps({

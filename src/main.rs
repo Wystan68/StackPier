@@ -3,7 +3,7 @@ mod agent;
 mod credentials;
 mod files;
 mod inventory;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "native")))]
 mod menu;
 mod metrics;
 mod model;
@@ -24,6 +24,11 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+#[cfg(feature = "native")]
+mod native;
+#[cfg(feature = "native")]
+use native::EventLoopProxy;
+#[cfg(not(feature = "native"))]
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
@@ -31,6 +36,7 @@ use tao::{
     window::WindowBuilder,
 };
 use tokio::sync::{mpsc, oneshot};
+#[cfg(not(feature = "native"))]
 use wry::{WebView, WebViewBuilder};
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -183,6 +189,7 @@ enum Command {
 enum Message {
     Processes(u64, processes::Snapshot),
     Agent(agent::Event),
+    #[cfg_attr(feature = "native", allow(dead_code))]
     Request(String),
     Reply(u64, Value),
     Trust(u64, String, oneshot::Sender<bool>),
@@ -228,9 +235,12 @@ impl Drop for Session {
     }
 }
 struct App {
-    #[cfg(windows)]
+    #[cfg(all(windows, not(feature = "native")))]
     startup_deadline: Option<std::time::Instant>,
+    #[cfg(not(feature = "native"))]
     view: WebView,
+    #[cfg(feature = "native")]
+    replies: std::cell::RefCell<Vec<Value>>,
     proxy: EventLoopProxy<Message>,
     book: Result<Book>,
     preferences: Preferences,
@@ -241,6 +251,9 @@ struct App {
 }
 impl App {
     fn send(&self, v: Value) {
+        #[cfg(feature = "native")]
+        self.replies.borrow_mut().push(v);
+        #[cfg(not(feature = "native"))]
         let _ = self.view.evaluate_script(&format!("window.receive({v})"));
     }
     fn book(&mut self) -> Result<&mut Book> {
@@ -353,6 +366,9 @@ impl App {
                 return Ok(());
             }
         };
+        self.request(id, req)
+    }
+    fn request(&mut self, id: u64, req: Request) -> Result<()> {
         let req = if let Request::Reconnect { profile } = req {
             let (profile, password) = self.book()?.reconnect(&profile)?;
             Request::Connect {
@@ -391,7 +407,7 @@ impl App {
                 self.send(json!({"type":"passwordSaved","saved":false}));
             }
             Request::Init => {
-                #[cfg(windows)]
+                #[cfg(all(windows, not(feature = "native")))]
                 {
                     self.startup_deadline = None;
                 }
@@ -400,7 +416,7 @@ impl App {
             }
             Request::SavePreferences { preferences } => {
                 preferences.save(&config_file()?.with_file_name("preferences.json"))?;
-                #[cfg(target_os = "macos")]
+                #[cfg(all(target_os = "macos", not(feature = "native")))]
                 if preferences.language != self.preferences.language {
                     menu::install(preferences);
                 }
@@ -571,6 +587,7 @@ impl App {
     }
 }
 
+#[cfg(not(feature = "native"))]
 fn html() -> String {
     use base64::{Engine, engine::general_purpose::STANDARD};
     include_str!("../ui/index.html")
@@ -612,9 +629,11 @@ fn html() -> String {
 // Wry maps stackpier://localhost/ to this virtual origin on WebView2.
 // No listener or files on disk are involved.
 #[cfg(windows)]
+#[cfg(not(feature = "native"))]
 const UI_ORIGIN: &str = "https://stackpier.localhost/";
 
 #[cfg(any(windows, test))]
+#[cfg(not(feature = "native"))]
 fn ui_response(
     request: &wry::http::Request<Vec<u8>>,
 ) -> wry::http::Response<std::borrow::Cow<'static, [u8]>> {
@@ -633,6 +652,7 @@ fn ui_response(
 }
 
 #[test]
+#[cfg(not(feature = "native"))]
 fn embedded_interface_is_limited_to_the_app_document() {
     use wry::http::Request;
     let get = |url| ui_response(&Request::get(url).body(Vec::new()).unwrap());
@@ -658,6 +678,7 @@ fn embedded_interface_is_limited_to_the_app_document() {
     );
 }
 
+#[cfg(not(feature = "native"))]
 fn main() -> Result<()> {
     let result = run();
     #[cfg(windows)]
@@ -685,10 +706,12 @@ fn main() -> Result<()> {
     result
 }
 #[cfg(windows)]
+#[cfg(not(feature = "native"))]
 fn check_ui() -> bool {
     std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-ui"))
 }
 
+#[cfg(not(feature = "native"))]
 fn run() -> Result<()> {
     let events = EventLoopBuilder::<Message>::with_user_event().build();
     let preferences =
@@ -829,3 +852,8 @@ fn run() -> Result<()> {
 
 #[cfg(test)]
 mod loopback;
+
+#[cfg(feature = "native")]
+fn main() -> Result<()> {
+    native::run()
+}
